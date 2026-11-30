@@ -559,12 +559,12 @@ def translate_file(src_path, lang, cache, src_lang="en", label=""):
 SUB_EXTS = {".srt", ".ass", ".ssa", ".vtt"}
 
 
-def pending_outputs(base: Path, force=False):
-    """Our own output files that do not exist yet (cheap check, no ffprobe)."""
+def pending_outputs(base: Path, cache: Cache, force=False):
+    """Our output files that may be written now (cheap check, no ffprobe)."""
     out = [Path(f"{base}.{lang}.srt") for lang in CFG["targets"]]
     if "ja" in CFG["targets"] and CFG["furigana"]:
         out.append(Path(f"{base}.ja.ass"))
-    return out if force else [o for o in out if not o.exists()]
+    return [o for o in out if may_write(o, cache, force)]
 
 
 def external_subs(base: Path):
@@ -631,6 +631,14 @@ def mark_ours(f: Path, cache: Cache):
 def is_ours(f: Path, cache: Cache):
     """True if the file is still the one we wrote (Bazarr replacing it changes size/mtime)."""
     return cache.get(f"ours:{f}") == _sig(f)
+
+
+def may_write(output: Path, cache: Cache, force: bool):
+    """True if we may (re)write this output path: it is missing, or --force and we wrote it.
+
+    A file at our output name that we did not write is a human subtitle (Bazarr): it always wins.
+    """
+    return not output.exists() or (force and is_ours(output, cache))
 
 
 def find_srt(lang, base: Path, video: Path | None, streams, ext, cache: Cache, exclude_ours=False):
@@ -724,8 +732,8 @@ def handle(path: Path, cache, force=False):
     if base is None:
         log.info("skipped (not a video nor a subtitle file): %s", path.name)
         return False
-    if not pending_outputs(base, force):
-        return False  # everything we would produce already exists
+    if not pending_outputs(base, cache, force):
+        return False  # every output exists already (or is a human file, even with --force)
 
     key = video or base
     streams = probe_cached(video, cache) if video else []
@@ -753,7 +761,7 @@ def handle(path: Path, cache, force=False):
         if lang in embedded or others:
             log.debug("%s: %s subtitles already available, not translating", base.name, lang)
             continue
-        if force or not own.exists():
+        if may_write(own, cache, force):
             todo.append(lang)
 
     if todo:
@@ -803,7 +811,7 @@ def handle(path: Path, cache, force=False):
 
     if "ja" in CFG["targets"] and CFG["furigana"]:
         ass = Path(f"{base}.ja.ass")
-        if force or not ass.exists():
+        if may_write(ass, cache, force):
             # Prefer real Japanese subtitles (embedded or external) over our own translation.
             ext = external_subs(base)
             ja_src = find_srt("ja", base, video, streams, ext, cache)
@@ -814,6 +822,7 @@ def handle(path: Path, cache, force=False):
                     from .furigana import strip_sdh_cues
                     cues = strip_sdh_cues(cues)
                 write_atomic(ass, cues_to_ass(cues, title=base.name), encoding="utf-8-sig")
+                mark_ours(ass, cache)
                 log.info("wrote %s (from %s)", ass.name,
                          "embedded track" if ja_src.parent != base.parent else ja_src.name)
                 written.append("ja.ass")

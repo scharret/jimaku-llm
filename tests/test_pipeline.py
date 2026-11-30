@@ -344,6 +344,51 @@ def test_replaced_file_is_no_longer_ours(tmp_path):
     assert not m.is_ours(f, c)
 
 
+def test_force_keeps_human_srt_at_our_output_name(tmp_path, monkeypatch):
+    monkeypatch.setitem(m.CFG, "targets", ["fr"])
+    monkeypatch.setitem(m.CFG, "source_langs", ["ja"])
+    d = film_dir(tmp_path)
+    (d / "Film.ja.srt").write_text(JA_SRT, encoding="utf-8")
+    human_fr = d / "Film.fr.srt"
+    human_fr.write_text(FR_SRT, encoding="utf-8")  # e.g. Bazarr
+    assert m.handle(d / "Film.ja.srt", cache(), force=True) is False
+    assert human_fr.read_text(encoding="utf-8") == FR_SRT
+
+
+def test_force_rewrites_our_own_srt(tmp_path, monkeypatch):
+    monkeypatch.setitem(m.CFG, "targets", ["fr"])
+    monkeypatch.setitem(m.CFG, "source_langs", ["ja"])
+    d = film_dir(tmp_path)
+    (d / "Film.ja.srt").write_text(JA_SRT, encoding="utf-8")
+    c = cache()
+    assert m.handle(d / "Film.ja.srt", c) is True
+    m.write_atomic(d / "Film.fr.srt", FR_SRT)
+    m.mark_ours(d / "Film.fr.srt", c)  # stale output of ours, e.g. from an older prompt
+    assert m.handle(d / "Film.ja.srt", c, force=True) is True
+    assert m.parse_srt(d / "Film.fr.srt")[0][2] == "[a] 家に帰った。"
+
+
+def test_force_keeps_human_ass_at_our_output_name(tmp_path, monkeypatch):
+    monkeypatch.setitem(m.CFG, "targets", ["ja"])
+    d = film_dir(tmp_path)
+    (d / "Film.ja.srt").write_text(JA_SRT, encoding="utf-8")
+    human_ass = d / "Film.ja.ass"
+    human_ass.write_text("[Script Info]\nTitle: human\n", encoding="utf-8")
+    assert m.handle(d / "Film.ja.srt", cache(), force=True) is False
+    assert human_ass.read_text(encoding="utf-8") == "[Script Info]\nTitle: human\n"
+
+
+def test_force_rewrites_our_own_ass(tmp_path, monkeypatch):
+    monkeypatch.setitem(m.CFG, "targets", ["ja"])
+    d = film_dir(tmp_path)
+    (d / "Film.ja.srt").write_text(JA_SRT, encoding="utf-8")
+    c = cache()
+    assert m.handle(d / "Film.ja.srt", c) is True
+    (d / "Film.ja.srt").write_text(JA_SRT.replace("家", "店"), encoding="utf-8")
+    assert m.handle(d / "Film.ja.srt", c, force=True) is True
+    assert "店" in (d / "Film.ja.ass").read_text(encoding="utf-8-sig")
+
+
 @needs_ffmpeg
 def test_embedded_french_only_gives_japanese(tmp_path):
     d = film_dir(tmp_path)

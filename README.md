@@ -137,8 +137,8 @@ provider bill (taxes included) is the source of truth.
 
 ## Reliability
 
-- **Idempotent**: an existing output is never overwritten (`--force` to redo). A human-made subtitle
-  downloaded by Bazarr always wins.
+- **Idempotent**: an existing output is never overwritten (`--force` redoes our own files only). A human-made
+  subtitle downloaded by Bazarr always wins, even at our output name (`X.fr.srt`, `X.ja.ass`).
 - **Resumable**: every translated batch is cached in SQLite — a 503 halfway through a film only costs the current batch.
 - **Resilient**:
   - capacity errors (429, 5xx, timeouts): backoff honouring `Retry-After`, longer waits on 429 (quota windows),
