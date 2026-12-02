@@ -22,7 +22,8 @@ and builds a Japanese `*.ja.ass` with furigana. Python ≥ 3.11, three dependenc
 ## Commands
 
 ```bash
-pip install requests "fugashi[unidic-lite]" pillow pytest
+pip install requests "fugashi[unidic-lite]" pillow pytest ruff
+ruff check .        # blocking in CI (PEP 8 + pyflakes + isort, see pyproject.toml)
 pytest -q
 ```
 
