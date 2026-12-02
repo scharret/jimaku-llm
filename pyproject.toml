@@ -8,3 +8,12 @@ dependencies = ["requests>=2.32", "fugashi[unidic-lite]>=1.4", "pillow>=10"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+# PEP 8 lets a team agree on a longer limit; the code base is written at ~120 columns.
+line-length = 120
+
+[tool.ruff.lint]
+# pycodestyle (PEP 8) errors and warnings, pyflakes, import sorting.
+select = ["E", "W", "F", "I"]

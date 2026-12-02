@@ -44,7 +44,7 @@ Style: Ruby,Noto Sans CJK JP,{RFS},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
+"""  # noqa: E501 (ASS [V4+ Styles] Format line is data)
 
 
 def _tagger():

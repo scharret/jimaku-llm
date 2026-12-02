@@ -26,8 +26,8 @@ import re
 import sqlite3
 import sys
 import threading
-from concurrent.futures import ThreadPoolExecutor
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -93,7 +93,8 @@ CFG = dict(
     # Estimated USD per UTC day; once reached, no new LLM request is sent until tomorrow (0 = no limit).
     daily_budget_usd=env("DAILY_BUDGET_USD", 1.0, float),
     prices=budget.parse_prices(env("PRICES", "")),
-    ocr_vision_langs=[x.strip() for x in env("OCR_VISION_LANGS", "ja").split(",") if x.strip()],   # 0 = disabled; only served in scan --watch mode
+    # 0 = disabled; only served in scan --watch mode
+    ocr_vision_langs=[x.strip() for x in env("OCR_VISION_LANGS", "ja").split(",") if x.strip()],
     video_exts=[e.strip().lower() for e in env("VIDEO_EXTS", ".mkv,.mp4,.m4v,.avi").split(",")],
 )
 
@@ -449,7 +450,8 @@ def system_prompt(lang, glossary, src_lang="en"):
          "- Keep character names and invented terms consistent across the whole film.\n"
          "- Fix obvious errors in the source rather than translating them literally.\n")
     if lang == "ja":
-        p += "- Use natural casual Japanese for children, polite forms for staff/servants/adults addressing guests. Use full-width punctuation.\n"
+        p += ("- Use natural casual Japanese for children, polite forms for staff/servants/adults addressing guests. "
+              "Use full-width punctuation.\n")
     if lang == "fr":
         p += "- Children tutoient each other; staff and strangers vouvoient.\n"
     if glossary:
@@ -520,7 +522,8 @@ def translate_batch(batch, ctx, lang, glossary, cache, src_lang="en"):
         if model not in _dead_models:
             log.warning("giving up on %s for batch %s-%s", model, batch[0][0], batch[-1][0])
     if all(m in _dead_models for m in models):
-        raise RuntimeError(f"no usable model for {lang} (MODELS{'_' + lang.upper() if lang in CFG['models_by_lang'] else ''}={models}): {last_err}")
+        var = "MODELS" + ("_" + lang.upper() if lang in CFG["models_by_lang"] else "")
+        raise RuntimeError(f"no usable model for {lang} ({var}={models}): {last_err}")
     if isinstance(last_err, Overloaded):
         # Capacity/quota problem: splitting the batch would only multiply requests. Stop and resume later.
         _stop.set()
@@ -773,8 +776,10 @@ def handle(path: Path, cache, force=False):
                              and ((s.get("tags") or {}).get("language") or "").lower() in src_codes
                              for s in streams or [])
             log.info("no usable %s subtitle for %s", "/".join(CFG["source_langs"]), base.name)
-            problem = ("image_subs_only", "image-based subtitles only (VobSub, or OCR disabled/empty)") if image_only else \
-                ("no_source", f"no {'/'.join(CFG['source_langs'])} text subtitle")
+            if image_only:
+                problem = ("image_subs_only", "image-based subtitles only (VobSub, or OCR disabled/empty)")
+            else:
+                problem = ("no_source", f"no {'/'.join(CFG['source_langs'])} text subtitle")
         elif n_cues > CFG["max_cues"]:
             log.error("skipping %s: source %s has %d cues (> MAX_CUES=%d), probably effects/karaoke. "
                       "Check the file or raise MAX_CUES.", base.name, src.name, n_cues, CFG["max_cues"])

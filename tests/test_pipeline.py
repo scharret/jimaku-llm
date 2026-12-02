@@ -374,7 +374,7 @@ Dialogue: 0,0:00:02.00,0:00:02.04,Default,,0,0,0,,{\pos(320,40)\fad(0,200)}KUDO 
 Dialogue: 0,0:00:02.00,0:00:02.04,Sign,,0,0,0,,Tokyo Tower
 Dialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,Karaoke,la la la
 Comment: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,note to self
-"""
+"""  # noqa: E501 (ASS [V4+ Styles] Format line is data)
 
 
 def test_ass_cleanup_keeps_dialogue_only():
@@ -438,6 +438,7 @@ def test_report_audio_language(tmp_path):
 def test_metrics_exposition(tmp_path, monkeypatch):
     import socket
     import urllib.request
+
     from subtrans import metrics
     monkeypatch.setattr(metrics, "_counters", {})
     d = film_dir(tmp_path)
@@ -445,7 +446,10 @@ def test_metrics_exposition(tmp_path, monkeypatch):
     c = cache()
     m.handle(d / "Film.en.srt", c)
     m.handle(d / "Film.en.srt", c, force=True)        # second pass served from the cache
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
     srv = metrics.serve(port, m.CFG["cache"])
     try:
         body = urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=5).read().decode()
